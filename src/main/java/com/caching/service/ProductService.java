@@ -24,13 +24,16 @@ public class ProductService {
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
     private final RedisTemplate<String, Object> redisTemplate;
+    private final org.springframework.cache.CacheManager inMemoryCacheManager;
 
     public ProductService(ProductRepository productRepository, 
                           CategoryRepository categoryRepository,
-                          RedisTemplate<String, Object> redisTemplate) {
+                          RedisTemplate<String, Object> redisTemplate,
+                          @org.springframework.beans.factory.annotation.Qualifier("inMemoryCacheManager") org.springframework.cache.CacheManager inMemoryCacheManager) {
         this.productRepository = productRepository;
         this.categoryRepository = categoryRepository;
         this.redisTemplate = redisTemplate;
+        this.inMemoryCacheManager = inMemoryCacheManager;
     }
 
     /**
@@ -85,6 +88,35 @@ public class ProductService {
         return products.stream()
                 .map(this::convertToDTO)
                 .collect(Collectors.toList());
+    }
+
+    // --- PAGINATION VERSIONS ---
+
+    /**
+     * Standard Page Pagination (returns total pages & count)
+     */
+    @Transactional(readOnly = true)
+    public org.springframework.data.domain.Page<ProductDTO> getProductsPaged(int page, int size) {
+        org.springframework.data.domain.Page<Product> products = productRepository.findAllProductsPaged(org.springframework.data.domain.PageRequest.of(page, size));
+        return products.map(this::convertToDTO);
+    }
+
+    /**
+     * Slice Pagination (faster, no count query)
+     */
+    @Transactional(readOnly = true)
+    public org.springframework.data.domain.Slice<ProductDTO> getProductsSliced(int page, int size) {
+        org.springframework.data.domain.Slice<Product> products = productRepository.findAllProductsSliced(org.springframework.data.domain.PageRequest.of(page, size));
+        return products.map(this::convertToDTO);
+    }
+
+    /**
+     * Keyset Pagination (fastest, uses lastId)
+     */
+    @Transactional(readOnly = true)
+    public List<ProductDTO> getProductsKeyset(Long lastId, int size) {
+        List<Product> products = productRepository.findProductsKeyset(lastId, org.springframework.data.domain.PageRequest.of(0, size));
+        return products.stream().map(this::convertToDTO).collect(Collectors.toList());
     }
 
     /**
@@ -148,6 +180,45 @@ public class ProductService {
         redisTemplate.opsForValue().set(redisKey, productDTO);
         
         return productDTO;
+    }
+
+    /**
+     * DIAGNOSTIC: READ ALL ITEMS CURRENTLY IN REDIS
+     */
+    public List<Object> getAllProductsFromRedis() {
+        java.util.Set<String> keys = redisTemplate.keys("product::*");
+        if (keys == null || keys.isEmpty()) {
+            return new ArrayList<>();
+        }
+        return redisTemplate.opsForValue().multiGet(keys);
+    }
+
+    /**
+     * DIAGNOSTIC: READ ALL ITEMS CURRENTLY IN IN-MEMORY CACHE
+     */
+    public Object dumpInMemoryCache() {
+        org.springframework.cache.Cache cache = inMemoryCacheManager.getCache("products-memory");
+        if (cache != null && cache.getNativeCache() instanceof java.util.concurrent.ConcurrentMap) {
+            return ((java.util.concurrent.ConcurrentMap<?, ?>) cache.getNativeCache()).values();
+        }
+        return "Cache empty or not a ConcurrentMap";
+    }
+    
+    /**
+     * WARMUP: Fetches all products and individually stores them into Redis,
+     * and also triggers the In-Memory list cache.
+     */
+    public String warmupCaches() {
+        // 1. Trigger the in-memory list cache
+        List<ProductDTO> allProducts = getProductsCachedInMemory();
+        
+        // 2. Loop through every product and store them in Redis individually
+        for (ProductDTO product : allProducts) {
+            String redisKey = "product::" + product.getId();
+            redisTemplate.opsForValue().set(redisKey, product);
+        }
+        
+        return "Successfully cached " + allProducts.size() + " items in both In-Memory and Redis!";
     }
 
     // Helper: Map Entity to DTO without lazy side-effects (since query should have pre-fetched data)

@@ -34,6 +34,29 @@ public class ProductController {
         return ResponseEntity.ok(productService.getProductsOptimized());
     }
 
+    // --- PAGINATION ENDPOINTS ---
+    
+    @GetMapping("/paged")
+    public ResponseEntity<org.springframework.data.domain.Page<ProductDTO>> getProductsPaged(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        return ResponseEntity.ok(productService.getProductsPaged(page, size));
+    }
+
+    @GetMapping("/sliced")
+    public ResponseEntity<org.springframework.data.domain.Slice<ProductDTO>> getProductsSliced(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        return ResponseEntity.ok(productService.getProductsSliced(page, size));
+    }
+
+    @GetMapping("/keyset")
+    public ResponseEntity<List<ProductDTO>> getProductsKeyset(
+            @RequestParam(defaultValue = "0") Long lastId,
+            @RequestParam(defaultValue = "10") int size) {
+        return ResponseEntity.ok(productService.getProductsKeyset(lastId, size));
+    }
+
     /**
      * 3. ENDPOINT TO GET PRODUCTS TOGETHER WITH ITS CATEGORY AND REVIEWS (FAST, USING INMEMORY CACHE)
      */
@@ -60,5 +83,29 @@ public class ProductController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();
         }
+    }
+    
+    /**
+     * DIAGNOSTIC: READ ALL ITEMS CURRENTLY IN REDIS
+     */
+    @GetMapping("/debug/redis-keys")
+    public ResponseEntity<List<Object>> getAllFromRedis() {
+        return ResponseEntity.ok(productService.getAllProductsFromRedis());
+    }
+
+    /**
+     * DIAGNOSTIC: READ ALL ITEMS CURRENTLY IN IN-MEMORY CACHE
+     */
+    @GetMapping("/debug/in-memory-keys")
+    public ResponseEntity<Object> dumpInMemoryCache() {
+        return ResponseEntity.ok(productService.dumpInMemoryCache());
+    }
+
+    /**
+     * WARMUP: STORE ALL ITEMS IN REDIS AND IN-MEMORY
+     */
+    @PostMapping("/warmup")
+    public ResponseEntity<String> warmupCaches() {
+        return ResponseEntity.ok(productService.warmupCaches());
     }
 }

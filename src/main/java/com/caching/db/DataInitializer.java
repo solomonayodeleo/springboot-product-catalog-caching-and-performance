@@ -60,7 +60,7 @@ public class DataInitializer implements CommandLineRunner {
         List<Product> products = new ArrayList<>(Arrays.asList(lenovo, dell, samsung, pixel));
 
         // 3. Generate Large Number of Products (5000 products)
-        System.out.println("Generating 203000 products...");
+        System.out.println("Generating 20000 products...");
         for (int i = 0; i < 20000; i++) {
             Product product = Product.builder()
                     .name(faker.commerce().productName() + " " + faker.color().name())
@@ -84,7 +84,7 @@ public class DataInitializer implements CommandLineRunner {
         List<Product> allSavedProducts = productRepository.findAll();
 
         // 4. Generate Reviews (average 3 reviews per product ~ 15,000 reviews)
-        System.out.println("Generating ~15000 reviews...");
+        System.out.println("Generating reviews...");
         List<Review> reviews = new ArrayList<>();
         for (Product product : allSavedProducts) {
             int numReviews = 1 + random.nextInt(5);
@@ -106,25 +106,23 @@ public class DataInitializer implements CommandLineRunner {
         }
 
         // 5. Generate Users (1000 users)
-        System.out.println("Generating 1000 users...");
+        System.out.println("Generating 10000 users...");
         List<User> users = new ArrayList<>();
-        User lolade = User.builder().username("Lolade").build();
-        users.add(lolade);
+        User solomon = User.builder().username("solomon").build();
+        users.add(solomon);
         
-        for (int i = 0; i < 999; i++) {
+        for (int i = 0; i < 9999; i++) {
             users.add(User.builder().username(faker.name().username() + i).build());
         }
         userRepository.saveAll(users);
         
-        // Refetch lolade to get ID
-        lolade = userRepository.findByUsername("Lolade").orElse(lolade);
+        // Refetch solomon to get ID
+        solomon = userRepository.findByUsername("solomon").orElse(solomon);
 
         // 6. Create Orders
         System.out.println("Generating orders...");
         List<Order> orders = new ArrayList<>();
-        
-        // Orders for Lolade (matching user's JSON structure exactly!)
-        // Since we didn't save lenovo/dell directly to variables after re-fetching, let's find them
+
         Product savedLenovo = productRepository.findAll().stream().filter(p -> p.getName().equals("Lenovo ThinkPad")).findFirst().orElse(allSavedProducts.get(0));
         Product savedDell = productRepository.findAll().stream().filter(p -> p.getName().equals("Dell XPS")).findFirst().orElse(allSavedProducts.get(1));
         Product savedSamsung = productRepository.findAll().stream().filter(p -> p.getName().equals("Samsung S26 Ultra")).findFirst().orElse(allSavedProducts.get(2));
@@ -132,13 +130,13 @@ public class DataInitializer implements CommandLineRunner {
 
         Order order1 = Order.builder()
                 .orderStatus("Delivered")
-                .user(lolade)
+                .user(solomon)
                 .products(Arrays.asList(savedLenovo, savedDell))
                 .build();
 
         Order order2 = Order.builder()
                 .orderStatus("Delivered")
-                .user(lolade)
+                .user(solomon)
                 .products(Arrays.asList(savedSamsung, savedPixel))
                 .build();
         
@@ -174,8 +172,8 @@ public class DataInitializer implements CommandLineRunner {
         }
 
         System.out.println("====== DATABASE SEEDING COMPLETED ======");
-        System.out.println("Seeded ~20 Categories, 5000 Products, ~15000 Reviews, 1000 Users, and ~2000 Orders.");
-        System.out.println("Lolade has 2 orders matching the JSON requirement.");
+        System.out.println("Seeded ~20 Categories, 20000 Products, ~60000 Reviews, 1000 Users, and ~2000 Orders.");
+        System.out.println("Solomon has 2 orders matching the JSON requirement.");
         System.out.println("========================================");
     }
 }
